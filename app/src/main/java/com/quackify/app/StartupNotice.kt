@@ -118,9 +118,11 @@ internal class StartupNoticeController {
     private fun activityAt(item: com.quackify.backend.model.ActivityNotification): Long? =
         item.atMillis.takeIf { it > 0L } ?: isoToMillis(item.createdTimestamp)
 
-    private fun isoToMillis(iso: String): Long? = runCatching {
-        java.time.Instant.parse(iso).toEpochMilli()
-    }.getOrNull()
+    // java.time only exists from API 26 (minSdk is 24, no desugaring): on
+    // Android 7 every timestamp failed to parse, so after the first run no
+    // new release or activity row was ever counted as fresh.
+    private fun isoToMillis(iso: String): Long? =
+        com.quackify.backend.model.IsoTime.parseMillis(iso)
 
     private companion object {
         const val KEY_ENABLED = "startupNoticeEnabled"

@@ -33,9 +33,7 @@ data class ActivityNotification(
     val isNew: Boolean = false,
 ) {
     val primaryActor: String get() = actorNames.firstOrNull().orEmpty()
-    val atMillis: Long get() = runCatching {
-        java.time.Instant.parse(createdTimestamp).toEpochMilli()
-    }.getOrDefault(0L)
+    val atMillis: Long get() = IsoTime.parseMillis(createdTimestamp) ?: 0L
 }
 
 /** The parsed answer of gander/v2/GetNotifications. */
