@@ -154,8 +154,7 @@ object WhatsNew {
 
     private fun isNew(timestamp: String, state: String): Boolean {
         if (timestamp.isBlank()) return state == "NEW"
-        val at = runCatching { java.time.Instant.parse(timestamp).toEpochMilli() }.getOrNull()
-            ?: return false
+        val at = com.quackify.backend.model.IsoTime.parseMillis(timestamp) ?: return false
         return System.currentTimeMillis() - at <= NEW_WINDOW_MS
     }
 }
