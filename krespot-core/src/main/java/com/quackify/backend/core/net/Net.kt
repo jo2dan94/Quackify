@@ -93,7 +93,7 @@ object Net {
         val url: String,
     ) {
         val ok: Boolean get() = code in 200..299
-        val bytes: Int get() = body.length
+        val bytes: Int get() = body.toByteArray(Charsets.UTF_8).size
         fun json(): JSONObject? = runSuspendCatching { JSONObject(body) }.getOrNull()
         fun jsonArray(): JSONArray? = runSuspendCatching { JSONArray(body) }.getOrNull()
     }
@@ -500,14 +500,14 @@ object Net {
         if (binaryBytes > 0) {
             log.i("$label   body($binaryBytes B binary)")
         } else if (!body.isNullOrEmpty()) {
-            log.i("$label   body(${body.length}B) ${preview(body)}")
+            log.i("$label   body(${body.toByteArray(Charsets.UTF_8).size}B) ${preview(body)}")
         }
     }
 
     private fun logResponse(label: String, code: Int, millis: Long, body: String, type: String) {
         if (!enabled) return
         val mark = if (code in 200..299) "←" else "✗"
-        log.i("$label $mark $code ${millis}ms ${body.length}B ${type.ifBlank { "?" }}")
+        log.i("$label $mark $code ${millis}ms ${body.toByteArray(Charsets.UTF_8).size}B ${type.ifBlank { "?" }}")
         if (body.isNotBlank()) log.i("$label   ${preview(body)}")
     }
 
