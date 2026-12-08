@@ -39,7 +39,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.quackify.backend.core.net.plainText
 
 private val log = Logs.of(Logs.Module.ARTIST)
 

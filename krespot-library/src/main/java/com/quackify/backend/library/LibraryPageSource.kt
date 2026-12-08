@@ -34,7 +34,6 @@ import com.quackify.backend.model.ShelfItem
 import com.quackify.backend.model.ShelfKind
 import org.json.JSONArray
 import org.json.JSONObject
-import com.quackify.backend.core.net.plainText
 
 private val log = Logs.of(Logs.Module.LIBRARY_PAGE)
 
