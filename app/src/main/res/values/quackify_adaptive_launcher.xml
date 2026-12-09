@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="quackify_adaptive_icon_background">#F26900</color>
+    <item type="mipmap" name="quackify_launcher_default_adaptive">@mipmap/ic_launcher</item>
+    <item type="mipmap" name="quackify_launcher_normal_adaptive">@mipmap/ic_launcher_normal</item>
+</resources>

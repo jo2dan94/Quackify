@@ -24,7 +24,7 @@
         android:hardwareAccelerated="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/quackify_launcher_default_adaptive"
         android:label="${appName}"
         android:supportsRtl="true"
         android:theme="@style/Theme.Quackify">
@@ -94,7 +94,7 @@
             android:name=".LauncherDefault"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/quackify_launcher_default_adaptive"
             android:label="${appName}"
             android:targetActivity=".MainActivity">
             <meta-data
@@ -110,8 +110,8 @@
             android:name=".LauncherNormal"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_normal"
-            android:roundIcon="@mipmap/ic_launcher_normal"
+            android:icon="@mipmap/quackify_launcher_normal_adaptive"
+            android:roundIcon="@mipmap/quackify_launcher_normal_adaptive"
             android:label="${appName}"
             android:targetActivity=".MainActivity">
             <meta-data
