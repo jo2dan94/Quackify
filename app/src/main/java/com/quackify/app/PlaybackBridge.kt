@@ -4258,6 +4258,13 @@ class PlaybackBridge(private val context: Context) {
             }
             val pick = back
             if (!pick.isNullOrBlank()) {
+                val cluster = connect.cluster.value
+                if (shuffleOwnsOrder(cluster) && current.isNotBlank() && current != pick &&
+                    sessionQueue.firstOrNull() != current) {
+                    // A rewind must leave the departed row immediately ahead.
+                    sessionQueue = listOf(current) + sessionQueue
+                    gaplessQueuedUri = ""
+                }
                 log.i("previous: '${pick.takeLast(12)}' from the shuffle history")
                 resumeRow = -1
                 playTrack(pick, chainContext.ifBlank { connect.cluster.value?.contextUri.orEmpty() }, -1)
@@ -4905,7 +4912,8 @@ class PlaybackBridge(private val context: Context) {
         publishQueue(cluster)
         publishModes()
         if (moved) {
-            if (sessionQueue.firstOrNull() == cluster.track.uri) sessionQueue = sessionQueue.drop(1)
+            if (!stale && (!pendingActive() || pendingTrack == cluster.track.uri) &&
+                sessionQueue.firstOrNull() == cluster.track.uri) sessionQueue = sessionQueue.drop(1)
             if (!sameList(cluster.contextUri, shuffledContext) && shuffleOn(cluster) && !smartOn(cluster)) {
                 scope.launch { applyShuffleOrder(true, cluster.contextUri) }
             }
