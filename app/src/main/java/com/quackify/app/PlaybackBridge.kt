@@ -73,6 +73,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -2311,8 +2313,14 @@ class PlaybackBridge(private val context: Context) {
             shuffleSourceRows = emptyList()
         }
 
-        val first = loadOrNull { Krespot.collections.collection(context, contextUri) }
-            ?: return shuffleLoadFailed(contextUri)
+        val epoch = com.quackify.backend.core.auth.AccountEpoch.current()
+        val revision = if (contextUri.startsWith("spotify:playlist:")) {
+            loadOrNull { Krespot.playlists.shuffleRevision(context, contextUri) }
+        } else null
+        val first = loadOrNull {
+            Krespot.collections.collection(context, contextUri, hydrateSaved = false, allowCached = false)
+        } ?: return shuffleLoadFailed(contextUri)
+        if (revision != null && revision.length != first.total) return shuffleLoadFailed(contextUri)
         if (first.total > SHUFFLE_ROWS_MAX) return shuffleLoadFailed(contextUri)
         val result = ArrayList<String>(maxOf(first.total, first.tracks.size))
         // Only rows that can play: a local file or a removed row in the order
@@ -2322,14 +2330,37 @@ class PlaybackBridge(private val context: Context) {
         }
         first.tracks.forEach { keep(it.uri) }
         var offset = if (first.fetched > 0) first.fetched else first.tracks.size
-        while (offset < first.total) {
-            val page = loadOrNull {
-                Krespot.collections.collectionMore(context, contextUri, offset)
-            } ?: return shuffleLoadFailed(contextUri)
-            if (page.fetched <= 0) return shuffleLoadFailed(contextUri)
-            page.rows.forEach { keep(it.uri) }
-            offset += page.fetched
+        if (offset < 0 || offset > first.total) return shuffleLoadFailed(contextUri)
+        if (revision != null && first.total > 150 && offset == 50) {
+            for (batch in (offset until first.total step 50).toList().chunked(3)) {
+                val pages = coroutineScope {
+                    batch.map { at -> async {
+                        loadOrNull { Krespot.collections.collectionMore(context, contextUri, at, hydrateSaved = false) }
+                    } }.awaitAll()
+                }
+                for ((index, page) in pages.withIndex()) {
+                    val at = batch[index]
+                    if (page == null || page.offset != at || page.total != first.total ||
+                        page.fetched != minOf(50, first.total - at)) return shuffleLoadFailed(contextUri)
+                    page.rows.forEach { keep(it.uri) }
+                    offset += page.fetched
+                }
+                if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return null
+            }
+        } else {
+            while (offset < first.total) {
+                val page = loadOrNull {
+                    Krespot.collections.collectionMore(context, contextUri, offset, hydrateSaved = false)
+                } ?: return shuffleLoadFailed(contextUri)
+                if (page.offset != offset || page.total != first.total || page.fetched <= 0 ||
+                    page.fetched > first.total - offset) return shuffleLoadFailed(contextUri)
+                page.rows.forEach { keep(it.uri) }
+                offset += page.fetched
+            }
         }
+        if (revision != null && loadOrNull { Krespot.playlists.shuffleRevision(context, contextUri) } != revision)
+            return shuffleLoadFailed(contextUri)
+        if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return null
         if (result.isEmpty()) return shuffleLoadFailed(contextUri)
         shuffleSourceContext = contextUri
         shuffleSourceRows = result

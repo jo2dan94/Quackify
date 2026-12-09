@@ -59,18 +59,18 @@ object CollectionSource {
     fun canonical(uri: String): String =
         if (uri.startsWith("spotify:user:") && uri.endsWith(":collection")) LIKED_URI else uri
 
-    suspend fun collection(context: Context, uri: String, hydrateSaved: Boolean = true): CollectionDetail? {
+    suspend fun collection(context: Context, uri: String, hydrateSaved: Boolean = true, allowCached: Boolean = true): CollectionDetail? {
         val token = EncoreAuth.token(context)
         if (token.isBlank()) return null
         val target = canonical(uri)
         return if (target.startsWith("spotify:collection:")) {
             liked(context, token, target)
         } else {
-            playlist(context, token, target, hydrateSaved)
+            playlist(context, token, target, hydrateSaved, allowCached)
         }
     }
 
-    suspend fun collectionMore(context: Context, uri: String, offset: Int): TrackPage? {
+    suspend fun collectionMore(context: Context, uri: String, offset: Int, hydrateSaved: Boolean = true): TrackPage? {
         val token = EncoreAuth.token(context)
         if (token.isBlank()) return null
         val target = canonical(uri)
@@ -90,7 +90,7 @@ object CollectionSource {
                     rows = RadioStations.inGenerationOrder(
                         context,
                         uri,
-                        withSaved(context, playlistRows(content)),
+                        if (hydrateSaved) withSaved(context, playlistRows(content)) else playlistRows(content),
                     ),
                     total = content?.optInt("totalCount", 0) ?: 0,
                     offset = offset,
@@ -127,6 +127,7 @@ object CollectionSource {
         uri: String,
         offset: Int,
         limit: Int,
+        allowCached: Boolean = true,
     ): JSONObject? {
         val variables = JSONObject()
             .put("uri", uri)
@@ -142,7 +143,7 @@ object CollectionSource {
         }
         // The wire would not answer — no network, a refusal — so the page
         // this list last wore opens instead of nothing.
-        if (node == null && offset == 0) {
+        if (node == null && offset == 0 && allowCached) {
             val cached = PlaylistPageCache.load(context, uri) ?: return null
             log.i("liked $uri served from the page cache")
             return cached
@@ -266,9 +267,10 @@ object CollectionSource {
         token: String,
         uri: String,
         hydrateSaved: Boolean,
+        allowCached: Boolean,
     ): CollectionDetail? =
         withContext(Dispatchers.Default) {
-            val playlist = playlistPage(context, token, uri, 0, PAGE) ?: return@withContext null
+            val playlist = playlistPage(context, token, uri, 0, PAGE, allowCached) ?:  return@withContext null
             val content = playlist.optJSONObject("content")
             val rows = RadioStations.inGenerationOrder(
                 context,

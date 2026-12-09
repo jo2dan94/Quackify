@@ -195,6 +195,20 @@ object PlaylistSource {
         return count
     }
 
+    data class ShuffleRevision(val revision: String, val length: Int)
+
+    suspend fun shuffleRevision(context: Context, uri: String): ShuffleRevision? {
+        val playlist = id(uri)
+        if (playlist.isBlank()) return null
+        val response = Net.get("$BASE/playlist/$playlist?decorate=revision,length", headers(context), "playlist/length")
+            ?: return null
+        if (!response.ok) return null
+        val json = response.json() ?: return null
+        val revision = json.optString("revision")
+        val length = json.optInt("length", -1)
+        return if (revision.isNotBlank() && length >= 0) ShuffleRevision(revision, length) else null
+    }
+
     private suspend fun likedCount(context: Context): Int {
         val page = LibraryPageSource.page(context) ?: return -1
         val count = page.items
