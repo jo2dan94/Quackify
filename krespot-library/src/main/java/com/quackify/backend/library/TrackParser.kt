@@ -82,9 +82,9 @@ internal fun track(
 internal suspend fun withSaved(context: Context, rows: List<TrackRow>): List<TrackRow> {
     val unknown = rows.filter { it.saved == null }.map { it.uri }.filter { it.isNotBlank() }
     if (unknown.isEmpty()) return rows
-    val saved = Library.saved(context, unknown)
+    val saved = Library.savedStates(context, unknown)
     log.i("withSaved ${saved.size}/${unknown.size}")
-    return rows.map { row -> if (row.saved == null) row.copy(saved = row.uri in saved) else row }
+    return rows.map { row -> if (row.saved == null) row.copy(saved = saved[row.uri]) else row }
 }
 
 private fun JSONObject.hasVideo(): Boolean =

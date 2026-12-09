@@ -51,13 +51,18 @@ object Library {
     private fun typeOf(uri: String): String =
         uri.removePrefix("spotify:").substringBefore(":")
 
-    suspend fun saved(context: Context, uris: List<String>): Set<String> {
+    suspend fun saved(context: Context, uris: List<String>): Set<String> =
+        savedStates(context, uris).filterValues { it }.keys
+
+    /** Only entries with explicit membership results are included. */
+    suspend fun savedStates(context: Context, uris: List<String>): Map<String, Boolean> {
+        val epoch = com.quackify.backend.core.auth.AccountEpoch.current()
         val unique = uris.filter { it.isNotBlank() }.distinct()
-        if (unique.isEmpty()) return emptySet()
+        if (unique.isEmpty()) return emptyMap()
         val token = EncoreAuth.token(context)
         if (token.isBlank()) {
             log.w("saved: no token")
-            return emptySet()
+            return emptyMap()
         }
         // Batches fly together: a 60+ row lookup waited on every chunk in
         // sequence, which stacked a full round trip per extra batch.
@@ -66,19 +71,21 @@ object Library {
                 async {
                     val variables = JSONObject().put("uris", JSONArray(chunk)).toString()
                     val json = Pathfinder.queryPost(context, token, OP_SAVED, variables)
-                        ?: return@async emptySet<String>()
+                        ?: return@async emptyMap<String, Boolean>()
                     val lookup = json.optJSONObject("data")?.optJSONArray("lookup")
-                        ?: return@async emptySet<String>()
-                    buildSet {
+                        ?: return@async emptyMap<String, Boolean>()
+                    buildMap<String, Boolean> {
                         chunk.forEachIndexed { i, uri ->
                             val entry = lookup.optJSONObject(i)?.optJSONObject("data") ?: return@forEachIndexed
-                            if (entry.optBoolean("saved", false)) add(uri)
+                            val value = entry.opt("saved")
+                            if (value is Boolean) put(uri, value)
                         }
                     }
                 }
             }.awaitAll()
-        }.flatten().toSet()
-        log.i("saved: ${out.size} of ${unique.size} (${unique.size / BATCH + 1} batch max)")
+        }.fold(emptyMap<String, Boolean>()) { all, batch -> all + batch }
+        if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return emptyMap()
+        log.i("saved: ${out.values.count { it }} of ${unique.size}; known=${out.size}")
         return out
     }
 
