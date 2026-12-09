@@ -1671,6 +1671,9 @@ class MainActivity : ComponentActivity() {
     }
 
     internal suspend fun removeTrackFromPlaylist(pUri: String, tUri: String): Boolean {
+        val epoch = com.quackify.backend.core.auth.AccountEpoch.current()
+        if (Krespot.playlists.permissions(applicationContext, pUri)?.canEditItems != true ||
+            epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return false
         val ok = Krespot.playlists.removeTrack(applicationContext, pUri, tUri)
         log.i("remove track '$tUri' from playlist '$pUri' ok=$ok")
         return ok

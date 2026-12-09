@@ -125,6 +125,14 @@ internal fun ShellSheetsHost(env: ShellSheetsEnv) {
     val flags = env.flags
     val local = env.local
     val currentTrackUri = playbackState?.trackUri.orEmpty()
+    val removalPlaylist = local.trackOptionsPlaylistUri
+    val removalTrack = local.trackForOptions?.uri.orEmpty()
+    val removalEpoch = local.trackOptionsAccountEpoch
+    val knownRemoval = env.playlistDetail?.let { detail ->
+        detail.uri == removalPlaylist && detail.canEditItems &&
+            (detail.tracks.any { it.uri == removalTrack } ||
+                (active.playlistUri == removalPlaylist && env.playlistTracks.orEmpty().any { it.uri == removalTrack }))
+    } == true
     val artistBlockedMsg = stringResource(R.string.artist_blocked)
     val artistUnblockedMsg = stringResource(R.string.artist_unblocked)
     val artistUpdateFailedMsg = stringResource(R.string.couldnt_update_this_artist)
@@ -602,13 +610,14 @@ internal fun ShellSheetsHost(env: ShellSheetsEnv) {
         onSleepTimerClick = if (flags.isTrackOptionsFromPlayer) {
             { flags.isSleepTimerOpen = true }
         } else null,
-        onRemoveTrackFromPlaylist = if (env.currentScreen == ShellScreen.PLAYLIST && active.playlistUri.startsWith("spotify:playlist:") && env.playlistDetail?.editable == true && active.playlistUri.isNotBlank()) {
+        onRemoveTrackFromPlaylist = if (knownRemoval && removalTrack.isNotBlank() &&
+            removalPlaylist.startsWith("spotify:playlist:") &&
+            removalEpoch == com.quackify.backend.core.auth.AccountEpoch.current() &&
+            env.onRemoveTrackFromPlaylist != null) {
             {
-                val trackUri = local.trackForOptions?.uri.orEmpty()
-                val playlistUri = active.playlistUri
                 flags.isTrackOptionsOpen = false
-                if (trackUri.isNotBlank() && playlistUri.isNotBlank()) {
-                    env.onRemoveTrackFromPlaylist?.invoke(playlistUri, trackUri)
+                if (removalEpoch == com.quackify.backend.core.auth.AccountEpoch.current()) {
+                    env.onRemoveTrackFromPlaylist?.invoke(removalPlaylist, removalTrack)
                 }
             }
         } else null,

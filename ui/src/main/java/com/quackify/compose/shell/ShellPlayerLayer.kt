@@ -434,6 +434,9 @@ private fun NowPlayingScreenLayer(
                 artistUri = env.resolvedArtistUri,
                 artistUris = playbackState?.artistUris.orEmpty(),
             )
+            env.local.trackOptionsPlaylistUri = playbackState?.contextUri.orEmpty()
+                .takeIf { it.startsWith("spotify:playlist:") }.orEmpty()
+            env.local.trackOptionsAccountEpoch = com.quackify.backend.core.auth.AccountEpoch.current()
             env.flags.isTrackOptionsFromPlayer = true
             env.flags.isTrackOptionsOpen = true
         },

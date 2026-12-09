@@ -140,6 +140,11 @@ internal class ShellActions(
 
     fun openTrackOptions(track: TrackItem) {
         local.trackForOptions = track
+        local.trackOptionsPlaylistUri = active.playlistUri.takeIf {
+            navController.currentScreen == ShellScreen.PLAYLIST &&
+                it.startsWith("spotify:playlist:") && playlistTracks.orEmpty().any { row -> row.uri == track.uri }
+        }.orEmpty()
+        local.trackOptionsAccountEpoch = com.quackify.backend.core.auth.AccountEpoch.current()
         flags.isTrackOptionsFromPlayer = false
         flags.isTrackOptionsOpen = true
     }

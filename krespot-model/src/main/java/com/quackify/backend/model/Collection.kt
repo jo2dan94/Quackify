@@ -68,6 +68,7 @@ data class CollectionDetail(
     /** The account the playlist was mixed for, when the playlist carries a
      *  "Made for" marker in its attributes; every other playlist has none. */
     val madeFor: String? = null,
+    val canEditItems: Boolean = false,
 ) {
     val hasMore: Boolean get() = fetched > 0 && offset + fetched < total
     val complete: Boolean get() = fetched > 0 && offset + fetched >= total

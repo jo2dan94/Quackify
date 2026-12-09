@@ -309,6 +309,7 @@ object CollectionSource {
                 isPrivate = isPrivate,
                 canAdministratePermissions = administrate,
                 madeFor = madeForOf(playlist),
+                canEditItems = capabilities?.optBoolean("canEditItems", false) == true,
             )
             log.i("playlist $uri '${detail.title}' -> ${rows.size}/$total owner='${detail.creator}' " +
                     "followers=$followers editable=$editable administrate=$administrate " +
