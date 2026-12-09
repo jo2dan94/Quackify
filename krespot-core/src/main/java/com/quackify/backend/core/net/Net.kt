@@ -59,12 +59,32 @@ object Net {
     var onUnauthorized: (suspend (sentToken: String, reason: String) -> String?)? = null
 
     private val refreshGate = kotlinx.coroutines.sync.Mutex()
+    // Accessed only under refreshGate; never written to disk or diagnostics.
+    private var failedRefreshEpoch = -1L
+    private var failedRefreshToken: String? = null
+    private var failedRefreshUntil = 0L
 
-    private suspend fun refreshed(sent: String, reason: String): String? {
+    private suspend fun refreshed(sent: String, reason: String, epoch: Long): String? {
         val hook = onUnauthorized ?: return null
         return refreshGate.withLock {
+            if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return@withLock null
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (failedRefreshEpoch == epoch && failedRefreshToken == sent && now < failedRefreshUntil) {
+                return@withLock null
+            }
             log.w("$reason 401, asking for a fresh access token")
-            hook(sent, reason)
+            val fresh = hook(sent, reason)
+            if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return@withLock null
+            if (fresh.isNullOrBlank() || fresh == sent) {
+                failedRefreshEpoch = epoch
+                failedRefreshToken = sent
+                failedRefreshUntil = android.os.SystemClock.elapsedRealtime() + 5_000L
+                null
+            } else {
+                failedRefreshToken = null
+                failedRefreshUntil = 0L
+                fresh
+            }
         }
     }
 
@@ -255,6 +275,7 @@ object Net {
         tag: String = "",
         bodyPreview: String? = null,
     ): Response? {
+        val epoch = com.quackify.backend.core.auth.AccountEpoch.current()
         val first = attempt(method, url, headers, body, tag, bodyPreview)
         // Only a request that actually carried a bearer may consult the
         // refresh hook: the hook itself mints tokens over cookie-only
@@ -262,7 +283,10 @@ object Net {
         // it is already held deadlocks every fetch in the app.
         val sentBearer = bearerOf(headers)
         if (first == null || first.code != 401 || sentBearer.isBlank()) return first
-        val fresh = refreshed(sentBearer, "$method ${short(url)}") ?: return first
+        if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return null
+        val fresh = refreshed(sentBearer, "$method ${short(url)}", epoch)
+        if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return null
+        if (fresh == null) return first
         log.w("${tag.ifBlank { method }} retrying with a token ${fresh.length}B long after a 401")
         return attempt(method, url, withBearer(headers, fresh), body, tag, bodyPreview)
     }
@@ -430,10 +454,14 @@ object Net {
         headers: Map<String, String> = emptyMap(),
         tag: String = "",
     ): Blob? {
+        val epoch = com.quackify.backend.core.auth.AccountEpoch.current()
         val first = attemptPostBlob(url, body, contentType, headers, tag)
         val sentBearer = bearerOf(headers)
         if (first == null || first.code != 401 || sentBearer.isBlank()) return first
-        val fresh = refreshed(sentBearer, "POST ${short(url)}") ?: return first
+        if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return null
+        val fresh = refreshed(sentBearer, "POST ${short(url)}", epoch)
+        if (epoch != com.quackify.backend.core.auth.AccountEpoch.current()) return null
+        if (fresh == null) return first
         log.w("${tag.ifBlank { "postBlob" }} retrying with a fresh token after a 401")
         return attemptPostBlob(url, body, contentType, withBearer(headers, fresh), tag)
     }
