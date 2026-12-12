@@ -538,7 +538,9 @@ internal fun MainActivity.ShellAppHostSection(
     val onEditPlaylistDetailsBound: suspend (String, String, String, ByteArray?, Boolean) -> Boolean = { uri, name, description, cover, clearCover -> onEditPlaylistDetailsHandler(context, uri, name, description, cover, clearCover) }
     val onDeletePlaylistBound: suspend (String) -> Boolean = { uri -> onDeletePlaylistHandler(context, uri) }
     val onTogglePlaylistSavedBound: (String, Boolean) -> Unit = { uri, saved -> onTogglePlaylistSavedHandler(scope, uri, saved) }
-    val onRemoveTrackFromPlaylistBound: (String, String) -> Unit = { pUri, tUri -> onRemoveTrackFromPlaylistHandler(scope, pUri, tUri) }
+    val onRemoveTrackFromPlaylistBound: (String, String, String) -> Unit = { pUri, tUri, uid ->
+        onRemoveTrackFromPlaylistHandler(scope, pUri, tUri, uid)
+    }
     val onPlaylistPrivacyChangedBound: (String, Boolean) -> Unit = { uri, isPrivate -> applyPlaylistPrivacy(uri, isPrivate) }
     val onRemoveLibraryItemBound: (String) -> Unit = { uri -> onRemoveLibraryItemHandler(scope, uri) }
     val onSetLibraryItemPinnedBound: (String, Boolean) -> Unit = { uri, pinned -> onSetLibraryItemPinnedHandler(scope, uri, pinned) }
@@ -1482,11 +1484,11 @@ scope.launch { removeFromLibrary(uri) }
 
 /** Extracted from the EncoreAppShell wiring to keep the composable
  * method under the JVM 64KB limit. */
-internal fun MainActivity.onRemoveTrackFromPlaylistHandler(scope: kotlinx.coroutines.CoroutineScope, pUri: String, tUri: String) {
+internal fun MainActivity.onRemoveTrackFromPlaylistHandler(scope: kotlinx.coroutines.CoroutineScope, pUri: String, tUri: String, uid: String) {
 scope.launch {
-    val ok = removeTrackFromPlaylist(pUri, tUri)
+    val ok = removeTrackFromPlaylist(pUri, tUri, uid)
     if (ok && pUri == playlistUri) {
-        playlistTracks = playlistTracks?.filterNot { it.uri == tUri }
+        playlistTracks = playlistTracks?.filterNot { if (uid.isBlank()) it.uri == tUri else it.uid == uid }
     }
 }
 }

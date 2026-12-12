@@ -107,7 +107,7 @@ internal class ShellSheetsEnv(
     val onCanvasToggle: ((Boolean) -> Unit)?,
     val onCanvasResolution: ((Int) -> Unit)?,
     val onPlaylistDefaultName: (suspend () -> String)?,
-    val onRemoveTrackFromPlaylist: ((String, String) -> Unit)?,
+    val onRemoveTrackFromPlaylist: ((String, String, String) -> Unit)?,
     /** Applied after a successful privacy flip so the loaded playlist page
      *  repaints its lock/globe icon right away. */
     val onPlaylistPrivacyChanged: ((String, Boolean) -> Unit)?,
@@ -577,7 +577,7 @@ internal fun ShellSheetsHost(env: ShellSheetsEnv) {
                 val playlistUri = active.playlistUri
                 flags.isTrackOptionsOpen = false
                 if (trackUri.isNotBlank() && playlistUri.isNotBlank()) {
-                    env.onRemoveTrackFromPlaylist?.invoke(playlistUri, trackUri)
+                    env.onRemoveTrackFromPlaylist?.invoke(playlistUri, trackUri, local.trackForOptions?.uid.orEmpty())
                 }
             }
         } else null,

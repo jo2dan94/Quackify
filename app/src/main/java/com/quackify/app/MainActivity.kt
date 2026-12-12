@@ -1724,8 +1724,8 @@ class MainActivity : ComponentActivity() {
         return ok
     }
 
-    internal suspend fun removeTrackFromPlaylist(pUri: String, tUri: String): Boolean {
-        val ok = Krespot.playlists.removeTrack(applicationContext, pUri, tUri)
+    internal suspend fun removeTrackFromPlaylist(pUri: String, tUri: String, uid: String): Boolean {
+        val ok = Krespot.playlists.removeTrack(applicationContext, pUri, tUri, uid)
         log.i("remove track '$tUri' from playlist '$pUri' ok=$ok")
         return ok
     }

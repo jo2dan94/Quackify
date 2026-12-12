@@ -265,12 +265,13 @@ object PlaylistSource {
     private fun id(playlistUri: String): String =
         playlistUri.removePrefix("spotify:playlist:").takeIf { it != playlistUri }.orEmpty()
 
-    suspend fun removeTrack(context: Context, playlistUri: String, trackUri: String): Boolean {
+    suspend fun removeTrack(context: Context, playlistUri: String, trackUri: String, entryUid: String = ""): Boolean {
         val playlist = id(playlistUri)
         if (playlist.isBlank() || trackUri.isBlank()) {
             log.w("removeTrack: bad input '$playlistUri' '$trackUri'")
             return false
         }
+        if (entryUid.isNotBlank()) return removeEntry(context, playlistUri, playlist, trackUri, entryUid)
         val delta = JSONObject()
             .put(
                 "deltas",
@@ -311,6 +312,88 @@ object PlaylistSource {
         )
         if (ok) bumpCount(playlistUri, -1)
         return ok
+    }
+
+    private suspend fun removeEntry(
+        context: Context,
+        playlistUri: String,
+        playlist: String,
+        trackUri: String,
+        entryUid: String,
+    ): Boolean {
+        val token = EncoreAuth.token(context)
+        if (token.isBlank()) return false
+        // Row uids come from the playlist page query and item ids from playlist/v2;
+        // compare them as lowercase hex whichever encoding either side used.
+        fun canonicalId(value: String): String {
+            if (value.matches(Regex("[0-9a-fA-F]+")) && value.length % 2 == 0) return value.lowercase()
+            return runCatching {
+                android.util.Base64.decode(value, android.util.Base64.DEFAULT)
+                    .joinToString("") { "%02x".format(it.toInt() and 255) }
+            }.getOrDefault(value)
+        }
+        val ids = mutableListOf<String>()
+        val uris = mutableListOf<String>()
+        var revision = ""
+        var offset = 0
+        do {
+            val response = Net.get(
+                "$BASE/playlist/$playlist?from=$offset&length=1000&decorate=revision,length,attributes,timestamp",
+                headers(context),
+                "playlist/editSnapshot",
+            ) ?: return false
+            if (!response.ok) return false
+            val json = response.json() ?: return false
+            val pageRevision = json.optString("revision")
+            if (pageRevision.isBlank() || (revision.isNotBlank() && revision != pageRevision)) return false
+            revision = pageRevision
+            val contents = json.optJSONObject("contents") ?: return false
+            if (contents.optInt("pos", offset) != offset) return false
+            val items = contents.optJSONArray("items") ?: return false
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: return false
+                val attributes = item.optJSONObject("attributes")
+                val itemId = attributes?.optString("itemId").orEmpty()
+                    .ifBlank { attributes?.optString("item_id").orEmpty() }
+                if (itemId.isBlank()) return false
+                ids += canonicalId(itemId)
+                uris += item.optString("uri")
+            }
+            offset += items.length()
+            val total = json.optInt("length", -1)
+            if (total < 0) return false
+            if (offset >= total && !contents.optBoolean("truncated", false)) break
+            if (items.length() == 0 || offset > 100_000) return false
+        } while (true)
+        val target = canonicalId(entryUid)
+        val index = ids.indexOf(target)
+        if (index < 0 || ids.lastIndexOf(target) != index) {
+            log.w("removeEntry: uid not found exactly once in '$playlistUri' (${ids.size} items)")
+            return false
+        }
+        val foundUri = uris[index]
+        if (foundUri.isNotBlank() && foundUri != trackUri) {
+            log.w("removeEntry: uid resolves to '$foundUri', expected '$trackUri'")
+            return false
+        }
+        val remove = JSONObject().put("fromIndex", index).put("length", 1).put("itemsAsKey", false)
+        val operation = JSONObject().put("kind", "REM").put("rem", remove)
+        val delta = JSONObject().put("ops", JSONArray().put(operation))
+            .put("info", JSONObject().put("source", JSONObject().put("client", "WEBPLAYER")))
+        val body = JSONObject().put("baseRevision", revision).put("wantResultingRevisions", true)
+            .put("deltas", JSONArray().put(delta))
+        val requestHeaders = protoHeaders(context)
+        if (EncoreAuth.token(context) != token) return false
+        val response = Net.postJson(
+            "$BASE/playlist/$playlist/changes",
+            body.toString(),
+            requestHeaders,
+            "playlist/removeEntry",
+        )
+        if (response?.ok != true) return false
+        bumpCount(playlistUri, -1)
+        LibraryPageSource.invalidate()
+        return true
     }
 
     suspend fun delete(context: Context, playlistUri: String): Boolean {

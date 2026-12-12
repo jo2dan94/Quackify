@@ -163,7 +163,7 @@ internal class ShellHosts(
     val onArtistRadio: (suspend (String) -> String?)?,
     val onCanvasResolution: ((Int) -> Unit)?,
     val onPlaylistDefaultName: (suspend () -> String)?,
-    val onRemoveTrackFromPlaylist: ((String, String) -> Unit)?,
+    val onRemoveTrackFromPlaylist: ((String, String, String) -> Unit)?,
     val onPlaylistPrivacyChanged: ((String, Boolean) -> Unit)?,
     val profileFollowers: List<ProfileUser>,
     val profileFollowing: List<ProfileUser>,

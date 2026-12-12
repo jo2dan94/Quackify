@@ -367,7 +367,7 @@ fun EncoreAppShell(
     playlistEditDraft: PlaylistEditDraft? = null,
     editablePlaylistUris: Set<String> = emptySet(),
     onDismissEditPlaylist: () -> Unit = {},
-    onRemoveTrackFromPlaylist: ((playlistUri: String, trackUri: String) -> Unit)? = null,
+    onRemoveTrackFromPlaylist: ((playlistUri: String, trackUri: String, entryUid: String) -> Unit)? = null,
     onPlaylistPrivacyChanged: ((playlistUri: String, isPrivate: Boolean) -> Unit)? = null,
     onRemoveLibraryItem: ((uri: String) -> Unit)? = null,
     onSetLibraryItemPinned: ((uri: String, pinned: Boolean) -> Unit)? = null,
